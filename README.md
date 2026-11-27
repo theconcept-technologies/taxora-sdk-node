@@ -903,6 +903,20 @@ from them. A difference up to 0.05 is reported as `roundingDifference`; anything
 rates are wrong. The invoice number is printed on the buyer's e-invoice and must be unique per enrollment (a different invoice
 with a used number answers `409 invoice_number_taken`).
 
+**Buyer check: organisation number or MVA number?**
+
+- **Only the organisation number** → `registryLookup('NO', orgNumber)`: `company.vatRegistered` says whether
+  the buyer has an MVA number, `company.vatNumber` is that number (`NO…MVA`).
+- **MVA check with `vat.validate()`** → pass the number with its prefix
+  (`NorwegianOrgNumber.toVatNumber(orgNumber)` → `NO923609016MVA`); a bare 9-digit organisation number is
+  rejected with 422. A Norwegian number is only `valid` when the company is in the VAT register, so `invalid`
+  also covers companies that exist but have no MVA. The reason is in the API response at
+  `provider_audit.no_brreg.response.reason`: `not_vat_registered` (company exists, no MVA), `not_found`
+  (number never issued) or `deleted`.
+- **You don't have to send the buyer's MVA number**: when a transaction carries only the organisation number,
+  Taxora looks the buyer up in the register before sending and adds `NO…MVA` to the e-invoice if the buyer is
+  MVA-registered. A buyer without MVA still gets the e-invoice over its organisation number.
+
 **4. Send an invoice** — Norway requires `transactionType: 'b2b_domestic_outbound'`, the buyer's
 organisation number (`counterpartyRegisterId`) and `counterpartyName` (enforced server-side, 422):
 
