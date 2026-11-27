@@ -30,6 +30,12 @@ export class VatResource {
     public readonly errorMessage: string | null | undefined,
     public readonly nextApiRecheckAt: string | null | undefined,
     public readonly providerDocument: ProviderDocument | undefined,
+    /**
+     * France: true when the result rests only on the DGFiP list of active VAT numbers
+     * (FinanzOnline and VIES were unavailable). providerValid then carries the DGFiP verdict;
+     * VIES is asked again automatically and confirms it later.
+     */
+    public readonly pendingViesConfirmation: boolean = false,
   ) {}
 
   static fromArray(data: Record<string, unknown>): VatResource {
@@ -118,6 +124,7 @@ export class VatResource {
       errorMessage,
       nextApiRecheckAt,
       ProviderDocument.fromArray(data['provider_document']) ?? undefined,
+      data['pending_vies_confirmation'] === true,
     );
   }
 
@@ -172,6 +179,7 @@ export class VatResource {
       error_message: this.errorMessage ?? null,
       next_api_recheck_at: this.nextApiRecheckAt ?? null,
       provider_document: this.providerDocument?.toArray() ?? null,
+      pending_vies_confirmation: this.pendingViesConfirmation,
     };
   }
 }

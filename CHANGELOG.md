@@ -4,6 +4,18 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+## [1.15.0] - unreleased
+
+France results that rest only on the DGFiP list. **Requires API version 1.230.0** — do not
+release before that API version is live.
+
+### Added
+- `VatResource.pendingViesConfirmation` (`boolean`, default `false`, also in `toArray()` as
+  `pending_vies_confirmation`): `true` when FinanzOnline and VIES were unavailable and a French
+  VAT number was checked against the DGFiP list of active intra-EU VAT numbers. `providerValid`
+  then carries the DGFiP verdict (listed = `true`). VIES is asked again automatically; once it
+  answers, the next result has `pendingViesConfirmation = false`.
+
 ## [1.14.0] - 2026-11-14
 
 **Requires API version 1.135.0** — do not release before that API version is live.

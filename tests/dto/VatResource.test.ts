@@ -235,3 +235,22 @@ describe('VatCollection', () => {
     expect(collection.all()).toHaveLength(1);
   });
 });
+
+describe('VatResource pendingViesConfirmation', () => {
+  it('maps pending_vies_confirmation and round-trips it', () => {
+    const vo = VatResource.fromArray({
+      vat_uid: 'FR40303265045',
+      state: 'valid',
+      provider_valid: true,
+      pending_vies_confirmation: true,
+    });
+    expect(vo.pendingViesConfirmation).toBe(true);
+    expect(vo.toArray()['pending_vies_confirmation']).toBe(true);
+  });
+
+  it('defaults to false when the field is missing', () => {
+    const vo = VatResource.fromArray({ vat_uid: 'ATU12345678' });
+    expect(vo.pendingViesConfirmation).toBe(false);
+    expect(vo.toArray()['pending_vies_confirmation']).toBe(false);
+  });
+});
