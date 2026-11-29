@@ -647,6 +647,24 @@ const page = await client.eReporting.listEnrollments(1, 25); // paginated
 const single = await client.eReporting.getEnrollment(enrollment.id);
 ```
 
+**Which enrollment id do I send?** Enrollment ids differ between the sandbox and live, so don't hard-code them. Look the
+enrollment up by country in each environment (once at start-up, then cache it):
+
+```ts
+const norway = await client.eReporting.getEnrollmentForCountry('NO'); // ComplianceEnrollment | null
+const france = await client.eReporting.getEnrollmentForCountry('FR', 'e_reporting');
+
+if (norway === null) {
+  // not set up in this environment yet
+}
+
+// Or filter the list:
+const noPage = await client.eReporting.listEnrollments(1, 25, { country: 'NO', service: 'e_invoicing' });
+```
+
+When a country has both e-invoicing and e-reporting, pass the service; without it the API answers 409 (`HttpException`,
+code `service_required`).
+
 ### 3. Record & submit transactions
 
 Records the transaction and (by default) submits it right away; pass `submitNow: false` to defer.

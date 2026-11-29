@@ -4,19 +4,29 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
-## [1.15.0] - unreleased
+## [1.15.0] - 2026-11-29
 
-France results that rest only on the DGFiP list. **Requires API version 1.230.0** — do not
-release before that API version is live.
+France results that rest only on the DGFiP list, and the enrollment for a country.
+**Requires API version 1.231.0.**
 
 ### Added
+
+- `eReporting.getEnrollmentForCountry(country, service?)` →
+  `GET /v1/compliance/enrollments/country/{country}`: the enrollment to send transactions with for
+  one country (a ready one first, then the newest), or `null` when the company has none in this
+  environment. Enrollment ids differ between sandbox and live, so look the id up in each
+  environment instead of hard-coding it. A country with both e-invoicing and e-reporting needs
+  `service`; without it the API answers 409 (`HttpException`, code `service_required`).
+- `eReporting.listEnrollments(page, perPage, { country, service })` filters by country and service.
 - `VatResource.pendingViesConfirmation` (`boolean`, default `false`, also in `toArray()` as
   `pending_vies_confirmation`): `true` when FinanzOnline and VIES were unavailable and a French
   VAT number was checked against the DGFiP list of active intra-EU VAT numbers. `providerValid`
   then carries the DGFiP verdict (listed = `true`). VIES is asked again automatically; once it
   answers, the next result has `pendingViesConfirmation = false`.
 
-## [1.14.0] - 2026-11-14
+## [1.14.0] - not published on its own
+
+These changes ship with 1.15.0.
 
 **Requires API version 1.135.0** — do not release before that API version is live.
 

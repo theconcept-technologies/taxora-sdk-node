@@ -753,16 +753,76 @@ export class EReportingEndpoint {
     return this.createEnrollment({ ...input, country: 'DE' });
   }
 
-  /** Paginated list of the company's enrollments (newest first). `perPage` is capped at 100 server-side. */
-  async listEnrollments(page = 1, perPage = 25): Promise<ComplianceEnrollmentPage> {
+  /**
+   * Paginated list of the company's enrollments (newest first). `perPage` is capped at 100 server-side.
+   * Optionally only one country (ISO 3166-1 alpha-2, e.g. `'NO'`) and/or one service (API 1.231.0).
+   */
+  async listEnrollments(
+    page = 1,
+    perPage = 25,
+    filters: { country?: string; service?: ComplianceRequestService } = {},
+  ): Promise<ComplianceEnrollmentPage> {
     const params = new URLSearchParams();
     params.set('page', String(page));
     params.set('per_page', String(perPage));
+    if (filters.country !== undefined) {
+      params.set('country', this.enrollmentCountry(filters.country));
+    }
+    if (filters.service !== undefined) {
+      params.set('service', this.enrollmentService(filters.service));
+    }
 
     const response = await this.sendRequest('GET', `${this.baseUrl}/compliance/enrollments?${params.toString()}`);
     // Double envelope: { success, data: { data: [...], meta: {...} } } — parseJsonResponse
     // unwraps the outer `data`; fromResponse reads the inner rows + pagination meta.
     return ComplianceEnrollmentPage.fromResponse(await this.parseJsonResponse(response));
+  }
+
+  /**
+   * The enrollment to send transactions with for one country — pass its `id` as the enrollment id
+   * of createTransaction(). Enrollment ids differ between sandbox and live, so look it up in each
+   * environment instead of hard-coding it. Prefers a ready enrollment, then the newest.
+   *
+   * Resolves to `null` when the company has no enrollment for that country in this environment.
+   * When the country has both e-invoicing and e-reporting, pass `service`; without it the API
+   * answers 409 (an {@link HttpException}, code `service_required`). Needs API 1.231.0.
+   */
+  async getEnrollmentForCountry(
+    country: string,
+    service?: ComplianceRequestService,
+  ): Promise<ComplianceEnrollment | null> {
+    const code = this.enrollmentCountry(country);
+    const params = new URLSearchParams();
+    if (service !== undefined) {
+      params.set('service', this.enrollmentService(service));
+    }
+    const query = params.toString();
+
+    const response = await this.sendRequest(
+      'GET',
+      `${this.baseUrl}/compliance/enrollments/country/${code}${query === '' ? '' : `?${query}`}`,
+    );
+    if (response.status === 404) {
+      return null;
+    }
+    const data = await this.parseJsonResponse(response);
+    return ComplianceEnrollment.fromArray(data);
+  }
+
+  private enrollmentCountry(country: string): string {
+    const code = country.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) {
+      throw new TaxoraException('country must be an ISO 3166-1 alpha-2 code, e.g. "NO".');
+    }
+    return code;
+  }
+
+  private enrollmentService(service: ComplianceRequestService): string {
+    // Runtime check for plain-JS callers.
+    if (service !== 'e_invoicing' && service !== 'e_reporting') {
+      throw new TaxoraException("service must be 'e_invoicing' or 'e_reporting'.");
+    }
+    return service;
   }
 
   /** Get a single enrollment by id. */

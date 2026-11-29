@@ -491,6 +491,60 @@ describe('EReportingEndpoint.listEnrollments', () => {
   });
 });
 
+describe('EReportingEndpoint enrollments by country', () => {
+  it('filters the list by country and service', async () => {
+    const { endpoint, client } = makeEndpoint([pageEnvelope([], {})]);
+
+    await endpoint.listEnrollments(1, 25, { country: 'no', service: 'e_invoicing' });
+
+    expect(client.requests[0]!.url).toBe(
+      `${BASE_URL}/compliance/enrollments?page=1&per_page=25&country=NO&service=e_invoicing`,
+    );
+  });
+
+  it('GETs the enrollment for a country', async () => {
+    const { endpoint, client } = makeEndpoint([envelope({ ...ENROLLMENT_PAYLOAD, id: 4711 })]);
+
+    const enrollment = await endpoint.getEnrollmentForCountry('no', 'e_invoicing');
+
+    expect(client.requests[0]!.method).toBe('GET');
+    expect(client.requests[0]!.url).toBe(`${BASE_URL}/compliance/enrollments/country/NO?service=e_invoicing`);
+    expect(enrollment).toBeInstanceOf(ComplianceEnrollment);
+    expect(enrollment!.id).toBe(4711);
+  });
+
+  it('resolves to null when the country has no enrollment in this environment', async () => {
+    const { endpoint, client } = makeEndpoint([
+      SequenceHttpClient.jsonResponse({ error: 'No enrollment for NO', code: 'no_enrollment_for_country' }, 404),
+    ]);
+
+    await expect(endpoint.getEnrollmentForCountry('NO')).resolves.toBeNull();
+    expect(client.requests[0]!.url).toBe(`${BASE_URL}/compliance/enrollments/country/NO`);
+  });
+
+  it('throws HttpException 409 when the service is ambiguous', async () => {
+    const { endpoint } = makeEndpoint([
+      SequenceHttpClient.jsonResponse({ error: 'FR has more than one service', code: 'service_required' }, 409),
+    ]);
+
+    const error = await endpoint.getEnrollmentForCountry('FR').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(HttpException);
+    expect((error as HttpException).getStatusCode()).toBe(409);
+    expect((error as HttpException).getResponseBody()).toContain('service_required');
+  });
+
+  it('validates country and service before any request', async () => {
+    const { endpoint, client } = makeEndpoint([]);
+
+    await expect(endpoint.getEnrollmentForCountry('Norway')).rejects.toThrow('ISO 3166-1 alpha-2');
+    await expect(endpoint.getEnrollmentForCountry('NO', 'unknown' as unknown as 'e_invoicing')).rejects.toThrow(
+      TaxoraException,
+    );
+    expect(client.requests).toHaveLength(0);
+  });
+});
+
 describe('EReportingEndpoint.getEnrollment', () => {
   it('GETs a single enrollment and coerces an unrecognized status to unknown', async () => {
     const { endpoint, client } = makeEndpoint([envelope({ ...ENROLLMENT_PAYLOAD, status: 'brand-new-status' })]);
