@@ -4,6 +4,10 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-02
+
+Norway: the VAT in NOK for invoices in EUR or another currency. No new API version needed.
+
 ### Added
 
 - `taxAmountInTaxCurrency` on `eReporting.createTransaction()` and `eReporting.updateTransaction()`
