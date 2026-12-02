@@ -538,6 +538,12 @@ export interface CreateComplianceTransactionInput extends ComplianceTransactionB
    */
   paidAmount?: number;
   /**
+   * Norway only: the VAT in NOK at your own exchange rate (e.g. Norges Bank), for an invoice in another currency
+   * (e.g. EUR). Norway requires the VAT in NOK as well; without this field Taxora converts the VAT at the ECB reference
+   * rate of the invoice date (or the last rate before it). Ignored for invoices in NOK.
+   */
+  taxAmountInTaxCurrency?: number;
+  /**
    * Your own reference (order number, ERP id), max 100 chars. Stored for your search
    * only — never sent to the buyer or the tax authority.
    */
@@ -576,6 +582,12 @@ export interface UpdateComplianceTransactionInput extends ComplianceTransactionB
    * total minus this (0 when fully paid). Cannot exceed the total.
    */
   paidAmount?: number;
+  /**
+   * Norway only: the VAT in NOK at your own exchange rate (e.g. Norges Bank), for an invoice in another currency
+   * (e.g. EUR). Norway requires the VAT in NOK as well; without this field Taxora converts the VAT at the ECB reference
+   * rate of the invoice date (or the last rate before it). Ignored for invoices in NOK.
+   */
+  taxAmountInTaxCurrency?: number;
   /**
    * Your own reference (order number, ERP id), max 100 chars. Stored for your search
    * only — never sent to the buyer or the tax authority. An empty string clears it.
@@ -2080,6 +2092,12 @@ export class EReportingEndpoint {
         throw new TaxoraException('paidAmount cannot be higher than total.');
       }
       body['paid_amount'] = input.paidAmount;
+    }
+    if (input.taxAmountInTaxCurrency !== undefined) {
+      if (!Number.isFinite(input.taxAmountInTaxCurrency)) {
+        throw new TaxoraException('taxAmountInTaxCurrency must be a number.');
+      }
+      body['tax_amount_in_tax_currency'] = input.taxAmountInTaxCurrency;
     }
     if (input.remittanceInformation !== undefined) body['remittance_information'] = input.remittanceInformation;
     if (input.paymentMethodText !== undefined) body['payment_method_text'] = input.paymentMethodText;

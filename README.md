@@ -1049,6 +1049,26 @@ if (tx.pdfUrl !== null) {
 }
 ```
 
+**8. Invoices in EUR or another currency: the VAT in NOK**
+
+Norway needs the VAT in NOK as well. For an invoice in EUR (or any currency other than NOK), Taxora
+converts the VAT at the ECB reference rate of the invoice date (weekends and holidays use the last
+rate before it). To use your own rate (e.g. Norges Bank), send the NOK amount yourself:
+
+```ts
+await client.eReporting.createTransaction({
+  ...invoiceInput,
+  currency: 'EUR',
+  taxAmount: 25, // VAT in EUR
+  taxAmountInTaxCurrency: 267.16, // the same VAT in NOK, at your own rate (optional)
+});
+```
+
+It is ignored for invoices in NOK. If there is no ECB rate within 10 days before the invoice date,
+the invoice is not sent: `createTransaction()` throws a `ValidationException` (422), but the
+transaction is stored as `pending`. It is not retried automatically. Add your NOK amount with
+`updateTransaction(id, { taxAmountInTaxCurrency: … })` and call `submitTransaction(id)`.
+
 ### 💳 Payment method & already paid (all e-invoicing countries)
 
 `paymentMethod` says how the invoice is or was paid (`PaymentMeans.*`, type `ComplianceInvoicePaymentMeans`). It

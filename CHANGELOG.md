@@ -4,6 +4,14 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+### Added
+
+- `taxAmountInTaxCurrency` on `eReporting.createTransaction()` and `eReporting.updateTransaction()`
+  (sent as `tax_amount_in_tax_currency`): Norway only, the VAT in NOK at your own exchange rate for
+  an invoice in EUR or another currency. Without it Taxora converts the VAT at the ECB reference
+  rate of the invoice date. Ignored for invoices in NOK. A value that is not a finite number throws
+  `TaxoraException` before any request. Same field as PHP SDK 1.20.0; the API accepts it already.
+
 ## [1.15.0] - 2026-11-29
 
 France results that rest only on the DGFiP list, and the enrollment for a country.

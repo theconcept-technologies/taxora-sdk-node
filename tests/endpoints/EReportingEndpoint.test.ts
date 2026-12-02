@@ -658,6 +658,22 @@ describe('EReportingEndpoint.createTransaction', () => {
     expect(body.paid_amount).toBe(input.total);
   });
 
+  it('sends the own NOK VAT amount only when given and refuses a non-finite one', async () => {
+    const { endpoint, client } = makeEndpoint([envelope(TRANSACTION_PAYLOAD, 201), envelope(TRANSACTION_PAYLOAD, 201)]);
+    const input = validTransactionInput();
+
+    await endpoint.createTransaction({ ...input, currency: 'EUR', taxAmountInTaxCurrency: 293.13 });
+    await endpoint.createTransaction(input);
+
+    expect(JSON.parse(client.requests[0]!.options?.body as string).tax_amount_in_tax_currency).toBe(293.13);
+    expect(JSON.parse(client.requests[1]!.options?.body as string)).not.toHaveProperty('tax_amount_in_tax_currency');
+
+    await expect(endpoint.createTransaction({ ...input, taxAmountInTaxCurrency: Number.NaN })).rejects.toThrow(
+      'taxAmountInTaxCurrency must be a number.',
+    );
+    expect(client.requests).toHaveLength(2);
+  });
+
   it('refuses unknown payment means, a missing service name and overpayment before any request', async () => {
     const { endpoint, client } = makeEndpoint([]);
     const input = validTransactionInput();
@@ -997,6 +1013,14 @@ describe('EReportingEndpoint.updateTransaction', () => {
     );
     await expect(endpoint.updateTransaction(0, {})).rejects.toThrow('id must be a positive integer.');
     expect(client.requests).toHaveLength(0);
+  });
+
+  it('PUTs the own NOK VAT amount so a pending transaction can be submitted again', async () => {
+    const { endpoint, client } = makeEndpoint([envelope(TRANSACTION_PAYLOAD)]);
+
+    await endpoint.updateTransaction(99, { taxAmountInTaxCurrency: 300.5 });
+
+    expect(JSON.parse(client.requests[0]!.options?.body as string)).toEqual({ tax_amount_in_tax_currency: 300.5 });
   });
 
   it('throws ValidationException when the transaction is no longer pending (422)', async () => {
