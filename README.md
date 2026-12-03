@@ -886,6 +886,12 @@ if (reach.isPending) {
 console.log(reach.status, reach.reachable, reach.documentTypes); // 'reachable' true [...]
 ```
 
+> **Testing in the sandbox:** the sandbox's Peppol directory lists real Norwegian companies, so they
+> come back `reachable` — but the sandbox can only _deliver_ to Peppol test participants. For
+> transactions you send in the sandbox, use the test buyer **`812345605`** (scheme 0192). An e-invoice
+> to a real company fails there with "No suitable document type was found for this receiver"; in
+> live, real buyers on Peppol receive it normally. Made-up org numbers come back `not_reachable`.
+
 Or let the SDK turn the answer into an action (shop checkout, one call):
 
 ```ts
