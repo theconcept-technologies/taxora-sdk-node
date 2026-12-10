@@ -4,6 +4,10 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-10
+
+Know when your e-invoices are paid. Needs Taxora API 1.280.0 (live).
+
 ### Added
 
 - Webhook event `compliance.transaction.payment_changed` in `WebhookEventType` and `TaxoraWebhookEvent`, with
