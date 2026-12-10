@@ -16,6 +16,7 @@ export type WebhookEventType =
   | 'vat.state_changed'
   | 'compliance.ledger.state_changed'
   | 'compliance.transaction.state_changed'
+  | 'compliance.transaction.payment_changed'
   | 'enrichment.completed'
   | 'enrichment.updated'
   | 'webhook.test';
@@ -84,6 +85,31 @@ export function isTransactionBuyerRejected(object: ComplianceTransactionWebhookO
   return object.buyer_rejected === true;
 }
 
+/**
+ * `compliance.transaction.payment_changed` payload (opt-in: subscribe the endpoint to it). Sent when a
+ * sent e-invoice becomes paid — the buyer reported the payment over Peppol (`paid_source` `buyer`) or it
+ * was marked paid in Taxora (`manual`) — and when a manual mark is taken back (`is_paid` false).
+ * Never for French DGFiP e-reporting transactions.
+ */
+export interface ComplianceTransactionPaymentWebhookObject {
+  id: number;
+  /** The invoice is paid now (false: a manual mark was taken back). */
+  is_paid: boolean;
+  /** Payment date `YYYY-MM-DD`; null when unpaid. */
+  paid_at: string | null;
+  /** `buyer` (reported over Peppol) or `manual` (marked in Taxora); null when unpaid. */
+  paid_source: 'buyer' | 'manual' | null;
+  /** A ComplianceTransactionState value, e.g. `submitted`. */
+  state: string;
+  /** Provider-side delivery state, e.g. `accepted`, `paid`. */
+  provider_state: string | null;
+  /** Lowercase ISO 3166-1 alpha-2 code, e.g. `no`. */
+  country: string | null;
+  invoice_number: string | null;
+  /** Your own reference of the transaction. */
+  internal_reference: string | null;
+}
+
 /** Raw Smart Enrichment rows — wrap them with `SmartEnrichmentResource.fromArray()` for a typed DTO. */
 export interface EnrichmentCompletedWebhookObject {
   jobId: string;
@@ -117,6 +143,10 @@ export type ComplianceTransactionStateChangedEvent = WebhookEventEnvelope<
   'compliance.transaction.state_changed',
   ComplianceTransactionWebhookObject
 >;
+export type ComplianceTransactionPaymentChangedEvent = WebhookEventEnvelope<
+  'compliance.transaction.payment_changed',
+  ComplianceTransactionPaymentWebhookObject
+>;
 export type EnrichmentCompletedEvent = WebhookEventEnvelope<'enrichment.completed', EnrichmentCompletedWebhookObject>;
 export type EnrichmentUpdatedEvent = WebhookEventEnvelope<'enrichment.updated', EnrichmentUpdatedWebhookObject>;
 export type WebhookTestEvent = WebhookEventEnvelope<'webhook.test', TestWebhookObject>;
@@ -127,6 +157,7 @@ export type TaxoraWebhookEvent =
   | VatStateChangedEvent
   | ComplianceLedgerStateChangedEvent
   | ComplianceTransactionStateChangedEvent
+  | ComplianceTransactionPaymentChangedEvent
   | EnrichmentCompletedEvent
   | EnrichmentUpdatedEvent
   | WebhookTestEvent;

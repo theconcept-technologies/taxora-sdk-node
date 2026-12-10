@@ -4,6 +4,13 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+### Added
+
+- Webhook event `compliance.transaction.payment_changed` in `WebhookEventType` and `TaxoraWebhookEvent`, with
+  `ComplianceTransactionPaymentChangedEvent` / `ComplianceTransactionPaymentWebhookObject` (`is_paid`, `paid_at`,
+  `paid_source` `buyer` | `manual`). Opt-in: subscribe your endpoint to it. Fires when a sent e-invoice becomes paid
+  (buyer's Peppol payment report or marked paid in Taxora) or a manual mark is taken back.
+
 ## [1.16.0] - 2026-12-02
 
 Norway: the VAT in NOK for invoices in EUR or another currency. No new API version needed.

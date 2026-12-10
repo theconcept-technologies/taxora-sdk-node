@@ -1476,14 +1476,15 @@ Next.js App Router: `const rawBody = await request.text();` (not `request.json()
 
 ### Events
 
-| Event                                  | `data.object`                                                                                                 |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `vat.validated` / `vat.state_changed`  | `VatWebhookObject` (`id`, `vat_uid`, `state`, `company_name`, …)                                              |
-| `compliance.transaction.state_changed` | `ComplianceTransactionWebhookObject` (`id`, `state`, `previous_state`, `provider_state`, `buyer_rejected`, …) |
-| `compliance.ledger.state_changed`      | `ComplianceLedgerWebhookObject` (`id`, `state`, `ledger_type`, `ledger_date`)                                 |
-| `enrichment.completed`                 | `EnrichmentCompletedWebhookObject` (`jobId`, `status`, `results`, …)                                          |
-| `enrichment.updated`                   | `EnrichmentUpdatedWebhookObject` (`jobId`, `rowIndex`, `result`, …)                                           |
-| `webhook.test`                         | `TestWebhookObject` (`message`)                                                                               |
+| Event                                    | `data.object`                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `vat.validated` / `vat.state_changed`    | `VatWebhookObject` (`id`, `vat_uid`, `state`, `company_name`, …)                                              |
+| `compliance.transaction.state_changed`   | `ComplianceTransactionWebhookObject` (`id`, `state`, `previous_state`, `provider_state`, `buyer_rejected`, …) |
+| `compliance.transaction.payment_changed` | `ComplianceTransactionPaymentWebhookObject` (`id`, `is_paid`, `paid_at`, `paid_source`, `state`, …)           |
+| `compliance.ledger.state_changed`        | `ComplianceLedgerWebhookObject` (`id`, `state`, `ledger_type`, `ledger_date`)                                 |
+| `enrichment.completed`                   | `EnrichmentCompletedWebhookObject` (`jobId`, `status`, `results`, …)                                          |
+| `enrichment.updated`                     | `EnrichmentUpdatedWebhookObject` (`jobId`, `rowIndex`, `result`, …)                                           |
+| `webhook.test`                           | `TestWebhookObject` (`message`)                                                                               |
 
 `compliance.transaction.state_changed` fires for **every real change** of a transaction: Taxora's own state
 (`submitted`, `error`, `not_required`) and the provider's delivery state (`accepted`, `refused`, `paid`, …). It is
@@ -1505,6 +1506,17 @@ if (event.event === 'compliance.transaction.state_changed') {
     // The buyer refused the e-invoice (tx.rejection_reason) — issue a credit note.
   }
   if (tx.state === 'error') console.warn(tx.submission_error);
+}
+```
+
+`compliance.transaction.payment_changed` is **opt-in** (subscribe the endpoint to it): it fires when a sent
+e-invoice becomes paid — the buyer reported the payment over Peppol (`paid_source: 'buyer'`) or it was marked paid
+in Taxora (`'manual'`) — and when a manual mark is taken back (`is_paid: false`). Not sent for French DGFiP
+e-reporting transactions.
+
+```ts
+if (event.event === 'compliance.transaction.payment_changed') {
+  const { id, is_paid, paid_at, paid_source } = event.data.object;
 }
 ```
 

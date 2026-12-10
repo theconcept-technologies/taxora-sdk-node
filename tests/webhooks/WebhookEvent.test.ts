@@ -4,6 +4,7 @@ import {
   generateWebhookSignatureHeader,
   isTransactionBuyerRejected,
   type ComplianceTransactionWebhookObject,
+  type ComplianceTransactionPaymentWebhookObject,
 } from '../../src/index.js';
 
 const SECRET = 'whsec_test';
@@ -79,5 +80,35 @@ describe('compliance.transaction.state_changed payload', () => {
     };
     expect(isTransactionBuyerRejected(older)).toBe(false);
     expect(older.previous_state).toBeUndefined();
+  });
+});
+
+describe('compliance.transaction.payment_changed payload', () => {
+  it('narrows to the payment object', () => {
+    const body = JSON.stringify({
+      id: 'evt_paid',
+      event: 'compliance.transaction.payment_changed',
+      timestamp: NOW,
+      data: {
+        object: {
+          id: 88,
+          is_paid: true,
+          paid_at: '2026-12-10',
+          paid_source: 'buyer',
+          state: 'submitted',
+          provider_state: 'paid',
+          country: 'no',
+          invoice_number: 'NO-2026-0001',
+          internal_reference: 'ERP-4711',
+        },
+      },
+    });
+    const event = constructWebhookEvent(body, generateWebhookSignatureHeader(body, SECRET, NOW), SECRET, { now: NOW });
+    if (event.event !== 'compliance.transaction.payment_changed') throw new Error('wrong event');
+    const payment: ComplianceTransactionPaymentWebhookObject = event.data.object;
+    expect(payment.is_paid).toBe(true);
+    expect(payment.paid_at).toBe('2026-12-10');
+    expect(payment.paid_source).toBe('buyer');
+    expect(payment.internal_reference).toBe('ERP-4711');
   });
 });
