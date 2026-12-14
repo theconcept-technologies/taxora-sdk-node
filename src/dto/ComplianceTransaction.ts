@@ -50,6 +50,18 @@ export interface ComplianceTransactionInvoiceLineTax {
   comment: string | null;
 }
 
+/**
+ * A stored discount (e-invoicing): on a line (`percent` or `amount`, `reason`) or on the whole invoice (also
+ * `taxPercent` / `taxCategory` when it reduces only one tax rate). Unused fields are null.
+ */
+export interface ComplianceTransactionDiscount {
+  percent: number | null;
+  amount: number | null;
+  reason: string | null;
+  taxPercent: number | null;
+  taxCategory: string | null;
+}
+
 /** One stored invoice line (`provider_payload.invoice.invoice_lines_attributes`). */
 export interface ComplianceTransactionInvoiceLine {
   description: string;
@@ -59,6 +71,8 @@ export interface ComplianceTransactionInvoiceLine {
   /** UN/ECE unit code, e.g. 9 (each). */
   unit: number | null;
   taxes: ComplianceTransactionInvoiceLineTax[];
+  /** E-invoicing: the discount on this line, or null. */
+  discount: ComplianceTransactionDiscount | null;
 }
 
 /** The seller's own invoice PDF attached to an e-invoice (`invoice_pdf`). */
@@ -119,6 +133,21 @@ function toEurEquivalent(value: unknown): ComplianceTransactionEurEquivalent | n
   };
 }
 
+function toDiscount(value: unknown): ComplianceTransactionDiscount | null {
+  const discount = asRecord(value);
+  if (discount === null) return null;
+  const percent = asNullableNumber(discount['percent']);
+  const amount = asNullableNumber(discount['amount']);
+  if (percent === null && amount === null) return null;
+  return {
+    percent,
+    amount,
+    reason: asNullableString(discount['reason']),
+    taxPercent: asNullableNumber(discount['tax_percent']),
+    taxCategory: asNullableString(discount['tax_category']),
+  };
+}
+
 function toInvoiceLines(providerPayload: unknown): ComplianceTransactionInvoiceLine[] {
   const invoice = asRecord(asRecord(providerPayload)?.['invoice']);
 
@@ -133,6 +162,7 @@ function toInvoiceLines(providerPayload: unknown): ComplianceTransactionInvoiceL
       category: asNullableString(tax['category']),
       comment: asNullableString(tax['comment']),
     })),
+    discount: toDiscount(line['discount']),
   }));
 }
 
@@ -224,6 +254,8 @@ export class ComplianceTransaction {
      * invoice date. Null for EUR invoices or when no rate is known.
      */
     public readonly eurEquivalent: ComplianceTransactionEurEquivalent | null = null,
+    /** E-invoicing: the discounts on the whole invoice, in the order applied (line discounts are on `invoiceLines`). */
+    public readonly discounts: ComplianceTransactionDiscount[] = [],
   ) {}
 
   get isCreditNote(): boolean {
@@ -285,6 +317,9 @@ export class ComplianceTransaction {
       data['buyer_rejected'] === true,
       asNullableString(data['rejection_reason']),
       toEurEquivalent(data['eur_equivalent']),
+      (Array.isArray(data['discounts']) ? data['discounts'] : [])
+        .map(toDiscount)
+        .filter((d): d is ComplianceTransactionDiscount => d !== null),
     );
   }
 }

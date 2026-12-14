@@ -4,7 +4,7 @@ import { ComplianceOfferings } from '../dto/ComplianceOfferings.js';
 import { ComplianceEnrollmentPage } from '../dto/ComplianceEnrollmentPage.js';
 import { ComplianceTaxReport } from '../dto/ComplianceTaxReport.js';
 import { ComplianceTaxReportPage } from '../dto/ComplianceTaxReportPage.js';
-import { ComplianceTransaction } from '../dto/ComplianceTransaction.js';
+import { ComplianceTransaction, type ComplianceTransactionDiscount } from '../dto/ComplianceTransaction.js';
 import { ComplianceTransactionPage } from '../dto/ComplianceTransactionPage.js';
 import { ImportResult } from '../dto/ImportResult.js';
 import { PeppolLookupResult } from '../dto/PeppolLookupResult.js';
@@ -448,6 +448,35 @@ export interface ComplianceInvoiceTaxInput {
   comment?: string;
 }
 
+/**
+ * A discount on one invoice line (e-invoicing): exactly one of `percent` (of quantity × price, above 0 and at most
+ * 100) or `amount` (in the invoice currency, at most the line). It goes into the e-invoice as a line allowance, so
+ * the buyer sees the discount instead of a negative line. Needs discounts enabled for your account (422 otherwise).
+ */
+export interface ComplianceLineDiscountInput {
+  percent?: number;
+  amount?: number;
+  /** Shown on the e-invoice (max 255 chars); defaults to "Discount 10 %". */
+  reason?: string;
+}
+
+/**
+ * A discount on the whole invoice (e-invoicing): exactly one of `percent` (of the net of all lines after their own
+ * discounts) or `amount`. Without `taxPercent` it is split over the invoice's tax rates in proportion to their net
+ * (the rounding cent goes to the largest rate); with `taxPercent` (and `taxCategory` when two categories share the
+ * rate) it reduces only that rate. Several discounts apply in the order given. Needs discounts enabled for your
+ * account (422 otherwise).
+ */
+export interface ComplianceInvoiceDiscountInput {
+  percent?: number;
+  amount?: number;
+  /** Shown on the e-invoice (max 255 chars). */
+  reason?: string;
+  taxPercent?: number;
+  /** Tax category code, e.g. "S". */
+  taxCategory?: string;
+}
+
 export interface ComplianceInvoiceLineInput {
   description: string;
   quantity: number;
@@ -456,6 +485,8 @@ export interface ComplianceInvoiceLineInput {
   unit?: number;
   /** At least one tax per line. */
   taxes: ComplianceInvoiceTaxInput[];
+  /** E-invoicing: a discount on this line. */
+  discount?: ComplianceLineDiscountInput;
 }
 
 /**
@@ -550,6 +581,11 @@ export interface CreateComplianceTransactionInput extends ComplianceTransactionB
   internalReference?: string;
   /** When false, the transaction is only recorded — submission is deferred. Defaults to true server-side. */
   submitNow?: boolean;
+  /**
+   * E-invoicing: discounts on the whole invoice (max 10), applied in this order. The header amounts are after all
+   * discounts — `calculateInvoiceTotals(lines, { discounts })` computes them.
+   */
+  discounts?: ComplianceInvoiceDiscountInput[];
 }
 
 export interface UpdateComplianceTransactionInput extends ComplianceTransactionBuyerInput, ComplianceInvoicePdfFields {
@@ -593,6 +629,11 @@ export interface UpdateComplianceTransactionInput extends ComplianceTransactionB
    * only — never sent to the buyer or the tax authority. An empty string clears it.
    */
   internalReference?: string;
+  /**
+   * E-invoicing: replaces the invoice discounts (`[]` removes them). When left out, the stored ones are split again
+   * over new lines.
+   */
+  discounts?: ComplianceInvoiceDiscountInput[];
 }
 
 /**
@@ -978,6 +1019,7 @@ export class EReportingEndpoint {
     this.validateTransactionType(input.transactionType);
     this.validateInvoiceNumber(input.invoiceNumber);
     this.validateInvoiceLines(input.invoiceLines);
+    if (input.discounts !== undefined) this.validateDiscounts(input.discounts);
     this.validateOptionalCodes(input);
     this.validateBuyerFields(input);
     this.validateInternalReference(input.internalReference);
@@ -995,6 +1037,8 @@ export class EReportingEndpoint {
     };
     this.applyOptionalTransactionFields(body, input);
     if (input.submitNow !== undefined) body['submit_now'] = input.submitNow;
+    if (input.discounts !== undefined && input.discounts.length > 0)
+      body['discounts'] = this.buildDiscounts(input.discounts);
 
     const response = await this.sendRequest('POST', `${this.baseUrl}/compliance/transactions`, body);
     // 201 = created, 200 = idempotent replay of an already-recorded invoice.
@@ -1041,6 +1085,7 @@ export class EReportingEndpoint {
     }
 
     let invoiceLines: ComplianceInvoiceLineInput[];
+    let discounts: ComplianceInvoiceDiscountInput[] | undefined;
     let subtotal = input.subtotal;
     let taxAmount = input.taxAmount;
     let total = input.total;
@@ -1052,6 +1097,7 @@ export class EReportingEndpoint {
         quantity: line.quantity ?? 0,
         price: Number(line.price),
         ...(line.unit !== null ? { unit: line.unit } : {}),
+        ...(line.discount !== null ? { discount: this.storedDiscount(line.discount) } : {}),
         taxes: line.taxes.map((tax) => ({
           name: tax.name,
           percent: tax.percent ?? 0,
@@ -1067,6 +1113,8 @@ export class EReportingEndpoint {
       subtotal = Number(original.subtotal);
       taxAmount = Number(original.taxAmount);
       total = Number(original.total);
+      // The invoice discounts belong to these amounts: the full credit carries them over.
+      if (original.discounts.length > 0) discounts = original.discounts.map((d) => this.storedInvoiceDiscount(d));
     }
 
     // Buyer data as it was on the corrected invoice; empty values are left out.
@@ -1105,6 +1153,7 @@ export class EReportingEndpoint {
       ...(input.submitNow !== undefined ? { submitNow: input.submitNow } : {}),
       ...(input.invoicePdf !== undefined ? { invoicePdf: input.invoicePdf } : {}),
       ...(input.invoicePdfFilename !== undefined ? { invoicePdfFilename: input.invoicePdfFilename } : {}),
+      ...(discounts !== undefined ? { discounts } : {}),
     });
   }
 
@@ -1160,6 +1209,7 @@ export class EReportingEndpoint {
     if (input.transactionType !== undefined) this.validateTransactionType(input.transactionType);
     if (input.invoiceNumber !== undefined) this.validateInvoiceNumber(input.invoiceNumber);
     if (input.invoiceLines !== undefined) this.validateInvoiceLines(input.invoiceLines);
+    if (input.discounts !== undefined) this.validateDiscounts(input.discounts);
     this.validateOptionalCodes(input);
     this.validateBuyerFields(input);
     this.validateInternalReference(input.internalReference);
@@ -1173,6 +1223,8 @@ export class EReportingEndpoint {
     if (input.total !== undefined) body['total'] = input.total;
     if (input.invoiceLines !== undefined) body['invoice_lines_attributes'] = this.buildInvoiceLines(input.invoiceLines);
     this.applyOptionalTransactionFields(body, input);
+    // An empty list is sent on purpose: it removes the invoice discounts.
+    if (input.discounts !== undefined) body['discounts'] = this.buildDiscounts(input.discounts);
 
     const response = await this.sendRequest('PUT', `${this.baseUrl}/compliance/transactions/${id}`, body);
     const data = await this.parseJsonResponse(response);
@@ -1906,6 +1958,38 @@ export class EReportingEndpoint {
           throw new TaxoraException(`${where}.comment must not exceed 255 characters.`);
         }
       });
+      if (line.discount !== undefined) this.validateDiscount(line.discount, `invoiceLines[${index}].discount`);
+    });
+  }
+
+  private validateDiscount(discount: ComplianceLineDiscountInput, where: string): void {
+    const hasPercent = discount.percent !== undefined;
+    if (hasPercent === (discount.amount !== undefined)) {
+      throw new TaxoraException(`${where}: give either percent or amount.`);
+    }
+    if (hasPercent && !(Number.isFinite(discount.percent) && discount.percent! > 0 && discount.percent! <= 100)) {
+      throw new TaxoraException(`${where}.percent must be above 0 and at most 100.`);
+    }
+    if (!hasPercent && !(Number.isFinite(discount.amount) && discount.amount! > 0)) {
+      throw new TaxoraException(`${where}.amount must be above 0.`);
+    }
+    if (discount.reason !== undefined && discount.reason.length > 255) {
+      throw new TaxoraException(`${where}.reason must not exceed 255 characters.`);
+    }
+  }
+
+  private validateDiscounts(discounts: ComplianceInvoiceDiscountInput[]): void {
+    if (discounts.length > 10) {
+      throw new TaxoraException('An invoice takes at most 10 discounts.');
+    }
+    discounts.forEach((discount, index) => {
+      this.validateDiscount(discount, `discounts[${index}]`);
+      if (
+        discount.taxPercent !== undefined &&
+        !(Number.isFinite(discount.taxPercent) && discount.taxPercent >= 0 && discount.taxPercent <= 100)
+      ) {
+        throw new TaxoraException(`discounts[${index}].taxPercent must be between 0 and 100.`);
+      }
     });
   }
 
@@ -2052,8 +2136,42 @@ export class EReportingEndpoint {
         }),
       };
       if (line.unit !== undefined) built['unit'] = line.unit;
+      if (line.discount !== undefined) built['discount'] = this.buildDiscount(line.discount);
       return built;
     });
+  }
+
+  private buildDiscount(discount: ComplianceLineDiscountInput): Record<string, unknown> {
+    const built: Record<string, unknown> = {};
+    if (discount.percent !== undefined) built['percent'] = discount.percent;
+    if (discount.amount !== undefined) built['amount'] = discount.amount;
+    if (discount.reason !== undefined) built['reason'] = discount.reason;
+    return built;
+  }
+
+  private buildDiscounts(discounts: ComplianceInvoiceDiscountInput[]): Record<string, unknown>[] {
+    return discounts.map((discount) => {
+      const built = this.buildDiscount(discount);
+      if (discount.taxPercent !== undefined) built['tax_percent'] = discount.taxPercent;
+      if (discount.taxCategory !== undefined) built['tax_category'] = discount.taxCategory.trim().toUpperCase();
+      return built;
+    });
+  }
+
+  private storedDiscount(discount: ComplianceTransactionDiscount): ComplianceLineDiscountInput {
+    return {
+      ...(discount.percent !== null ? { percent: discount.percent } : {}),
+      ...(discount.amount !== null ? { amount: discount.amount } : {}),
+      ...(discount.reason !== null ? { reason: discount.reason } : {}),
+    };
+  }
+
+  private storedInvoiceDiscount(discount: ComplianceTransactionDiscount): ComplianceInvoiceDiscountInput {
+    return {
+      ...this.storedDiscount(discount),
+      ...(discount.taxPercent !== null ? { taxPercent: discount.taxPercent } : {}),
+      ...(discount.taxCategory !== null ? { taxCategory: discount.taxCategory } : {}),
+    };
   }
 
   /** Applies the optional scalar fields shared by create and update. */

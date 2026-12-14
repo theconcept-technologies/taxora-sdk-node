@@ -66,8 +66,9 @@ describe('ComplianceTransaction e-invoicing fields', () => {
         price: '1000.5',
         unit: 9,
         taxes: [{ name: 'MVA', percent: 25, category: 'S', comment: null }],
+        discount: null,
       },
-      { description: '', quantity: null, price: '0.00', unit: null, taxes: [] },
+      { description: '', quantity: null, price: '0.00', unit: null, taxes: [], discount: null },
     ]);
   });
 

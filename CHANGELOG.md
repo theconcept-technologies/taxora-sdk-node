@@ -4,6 +4,20 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+Discounts on e-invoices, per line and on the whole invoice (needs discounts enabled for the account; the API answers
+422 otherwise). Nothing changes for invoices without discounts.
+
+### Added
+
+- `discount` on `ComplianceInvoiceLineInput` (`{ percent }` or `{ amount }`, optional `reason`), sent as
+  `invoice_lines_attributes[].discount`.
+- `discounts` on `createTransaction()` / `updateTransaction()` (`ComplianceInvoiceDiscountInput`: `percent` or
+  `amount`, optional `reason`, `taxPercent`, `taxCategory`); `[]` on update removes them.
+- `calculateInvoiceTotals(lines, { discounts })` computes the amounts after all discounts exactly as the API does
+  (VAT per tax rate on the reduced base).
+- `ComplianceTransaction.discounts` and `invoiceLines[].discount` (`ComplianceTransactionDiscount`);
+  `createCreditNote()` takes over line and invoice discounts on a full credit.
+
 ## [1.17.0] - 2026-12-10
 
 Know when your e-invoices are paid. Needs Taxora API 1.280.0 (live).

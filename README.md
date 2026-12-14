@@ -1075,6 +1075,39 @@ the invoice is not sent: `createTransaction()` throws a `ValidationException` (4
 transaction is stored as `pending`. It is not retried automatically. Add your NOK amount with
 `updateTransaction(id, { taxAmountInTaxCurrency: … })` and call `submitTransaction(id)`.
 
+### 🏷️ Discounts (e-invoicing)
+
+Discounts go into the e-invoice as real allowances (EN 16931), so the buyer sees "10 % discount" instead of a
+negative line. Negative lines keep working as before. Discounts need to be enabled for your account; without that
+the API answers `422` with a message saying so.
+
+```ts
+import { calculateInvoiceTotals, type ComplianceInvoiceLineInput } from '@taxora/sdk';
+
+const invoiceLines: ComplianceInvoiceLineInput[] = [
+  // 10 % off this line (or { amount: 15 } for a fixed amount)
+  {
+    description: 'Calendar',
+    quantity: 10,
+    price: 15,
+    taxes: [{ name: 'MVA', percent: 25, category: 'S' }],
+    discount: { percent: 10 },
+  },
+  { description: 'Book', quantity: 4, price: 20, taxes: [{ name: 'MVA', percent: 15, category: 'S' }] },
+];
+// On the whole invoice: split over the tax rates by their net, or only one rate with taxPercent.
+const discounts = [{ percent: 5, reason: 'Loyalty discount' }];
+
+const { subtotal, taxAmount, total } = calculateInvoiceTotals(invoiceLines, { discounts }); // 204.25 + 43.46 = 247.71
+await client.eReporting.createTransaction({ ...invoice, subtotal, taxAmount, total, invoiceLines, discounts });
+```
+
+Several invoice discounts are applied in the order given. `updateTransaction(id, { discounts: [] })` removes them;
+without `discounts` the stored ones are split again over new lines. A full credit note
+(`createCreditNote(original, ...)`) takes over the line and invoice discounts of the original.
+`transaction.discounts` lists the invoice discounts of a stored transaction, `invoiceLines[i].discount` the line
+discounts.
+
 ### 💳 Payment method & already paid (all e-invoicing countries)
 
 `paymentMethod` says how the invoice is or was paid (`PaymentMeans.*`, type `ComplianceInvoicePaymentMeans`). It

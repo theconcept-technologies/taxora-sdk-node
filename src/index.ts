@@ -51,6 +51,8 @@ export type {
   CreateCreditNoteInput,
   ComplianceInvoiceLineInput,
   ComplianceInvoiceTaxInput,
+  ComplianceLineDiscountInput,
+  ComplianceInvoiceDiscountInput,
   ComplianceTransactionFilters,
   ComplianceTransactionExportFilters,
   EReportingAccessRequestInput,
@@ -141,6 +143,7 @@ export { ComplianceTransaction } from './dto/ComplianceTransaction.js';
 export type {
   ComplianceTransactionInvoiceLine,
   ComplianceTransactionInvoiceLineTax,
+  ComplianceTransactionDiscount,
   ComplianceTransactionInvoicePdf,
   ComplianceTransactionDeliveryCheck,
   ComplianceTransactionEurEquivalent,
