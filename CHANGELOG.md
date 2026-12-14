@@ -4,6 +4,8 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-14
+
 Discounts on e-invoices, per line and on the whole invoice (needs discounts enabled for the account; the API answers
 422 otherwise). Nothing changes for invoices without discounts.
 
