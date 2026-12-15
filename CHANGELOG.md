@@ -4,6 +4,8 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-15
+
 Rounding amount on e-invoices (EN 16931 BT-114, needs rounding enabled for the account; the field is
 ignored otherwise). Nothing changes for invoices without a rounding amount.
 
