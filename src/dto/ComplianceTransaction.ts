@@ -256,6 +256,10 @@ export class ComplianceTransaction {
     public readonly eurEquivalent: ComplianceTransactionEurEquivalent | null = null,
     /** E-invoicing: the discounts on the whole invoice, in the order applied (line discounts are on `invoiceLines`). */
     public readonly discounts: ComplianceTransactionDiscount[] = [],
+    /** E-invoicing: the rounding amount on the e-invoice (BT-114, e.g. "0.48"), included in `total`; null without one. */
+    public readonly roundingAmount: string | null = null,
+    /** "request" (you sent it) or "auto" (balanced automatically for the enrollment); null without a rounding amount. */
+    public readonly roundingAmountSource: 'request' | 'auto' | null = null,
   ) {}
 
   get isCreditNote(): boolean {
@@ -320,6 +324,12 @@ export class ComplianceTransaction {
       (Array.isArray(data['discounts']) ? data['discounts'] : [])
         .map(toDiscount)
         .filter((d): d is ComplianceTransactionDiscount => d !== null),
+      data['rounding_amount'] === undefined || data['rounding_amount'] === null
+        ? null
+        : String(data['rounding_amount']),
+      data['rounding_amount_source'] === 'request' || data['rounding_amount_source'] === 'auto'
+        ? data['rounding_amount_source']
+        : null,
     );
   }
 }

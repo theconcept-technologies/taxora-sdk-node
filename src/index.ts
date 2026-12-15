@@ -63,6 +63,7 @@ export type {
   ComplianceNotificationDigest,
   ComplianceNotificationSettings,
   UpdateComplianceNotificationSettingsInput,
+  UpdateComplianceEnrollmentSettingsInput,
   ComplianceInvoicePdfInput,
   ComplianceInvoicePdfFields,
 } from './endpoints/EReportingEndpoint.js';

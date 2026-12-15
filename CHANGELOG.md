@@ -4,6 +4,17 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+Rounding amount on e-invoices (EN 16931 BT-114, needs rounding enabled for the account; the field is
+ignored otherwise). Nothing changes for invoices without a rounding amount.
+
+- `createTransaction()` / `updateTransaction()` take `roundingAmount` (at most ±0.99, two decimals; sent
+  as `rounding_amount`; `0` on update removes it). `total` is then subtotal + tax + roundingAmount.
+- `updateEnrollmentSettings(id, { roundingAutoBalance: true })`: Taxora balances differences of up to
+  ±0.99 between the total and lines + VAT itself (`PATCH /compliance/enrollments/{id}/settings`).
+- `ComplianceEnrollment.invoiceRounding` / `roundingAutoBalance`;
+  `ComplianceTransaction.roundingAmount` / `roundingAmountSource` (`request` or `auto`).
+- `createCreditNote()` takes over the rounding amount on a full credit.
+
 ## [1.18.0] - 2026-12-14
 
 Discounts on e-invoices, per line and on the whole invoice (needs discounts enabled for the account; the API answers

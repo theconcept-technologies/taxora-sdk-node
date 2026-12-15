@@ -236,6 +236,15 @@ export interface ComplianceNotificationSettings {
 }
 
 /** updateNotificationSettings() input: only the provided fields change (at least one is required). */
+/** updateEnrollmentSettings() input (e-invoicing enrollments). */
+export interface UpdateComplianceEnrollmentSettingsInput {
+  /**
+   * When your total differs from lines + VAT by up to ±0.99 and you send no roundingAmount, Taxora adds the difference
+   * as the rounding amount (BT-114) on the e-invoice; the VAT stays as it is.
+   */
+  roundingAutoBalance: boolean;
+}
+
 export interface UpdateComplianceNotificationSettingsInput {
   /** Replaces the whole list (max 5 addresses); `[]` clears it. */
   recipients?: string[];
@@ -586,6 +595,13 @@ export interface CreateComplianceTransactionInput extends ComplianceTransactionB
    * discounts — `calculateInvoiceTotals(lines, { discounts })` computes them.
    */
   discounts?: ComplianceInvoiceDiscountInput[];
+  /**
+   * E-invoicing: the rounding amount (EN 16931 BT-114, at most ±0.99 with two decimals) when your invoicing software
+   * rounds the amount due, e.g. to whole kroner. `total` is then subtotal + tax + roundingAmount; the VAT stays as it
+   * is. `calculateInvoiceTotals(lines, { expectedTotal, tolerance: 0.99 }).roundingDifference` gives it. Needs rounding
+   * enabled for your account (otherwise the field is ignored).
+   */
+  roundingAmount?: number;
 }
 
 export interface UpdateComplianceTransactionInput extends ComplianceTransactionBuyerInput, ComplianceInvoicePdfFields {
@@ -634,6 +650,11 @@ export interface UpdateComplianceTransactionInput extends ComplianceTransactionB
    * over new lines.
    */
   discounts?: ComplianceInvoiceDiscountInput[];
+  /**
+   * E-invoicing: replaces the rounding amount (BT-114, at most ±0.99); `0` removes it. When left out, a rounding amount
+   * you sent before stays and is checked against the new amounts.
+   */
+  roundingAmount?: number;
 }
 
 /**
@@ -888,6 +909,26 @@ export class EReportingEndpoint {
   }
 
   /**
+   * Change an e-invoicing enrollment's settings (automatic balancing of rounding differences, BT-114). Needs rounding
+   * enabled for your account (`enrollment.invoiceRounding`); otherwise the API answers 422.
+   */
+  async updateEnrollmentSettings(
+    id: number,
+    input: UpdateComplianceEnrollmentSettingsInput,
+  ): Promise<ComplianceEnrollment> {
+    this.validateId(id, 'id');
+    if (typeof input.roundingAutoBalance !== 'boolean') {
+      throw new TaxoraException('roundingAutoBalance must be a boolean.');
+    }
+
+    const response = await this.sendRequest('PATCH', `${this.baseUrl}/compliance/enrollments/${id}/settings`, {
+      rounding_auto_balance: input.roundingAutoBalance,
+    });
+    const data = await this.parseJsonResponse(response);
+    return ComplianceEnrollment.fromArray(data);
+  }
+
+  /**
    * Look up company data by SIRET, SIREN or French VAT number via the French
    * SIRENE registry — ideal for prefilling createEnrollment().
    *
@@ -1020,6 +1061,7 @@ export class EReportingEndpoint {
     this.validateInvoiceNumber(input.invoiceNumber);
     this.validateInvoiceLines(input.invoiceLines);
     if (input.discounts !== undefined) this.validateDiscounts(input.discounts);
+    if (input.roundingAmount !== undefined) this.validateRoundingAmount(input.roundingAmount);
     this.validateOptionalCodes(input);
     this.validateBuyerFields(input);
     this.validateInternalReference(input.internalReference);
@@ -1039,6 +1081,8 @@ export class EReportingEndpoint {
     if (input.submitNow !== undefined) body['submit_now'] = input.submitNow;
     if (input.discounts !== undefined && input.discounts.length > 0)
       body['discounts'] = this.buildDiscounts(input.discounts);
+    if (input.roundingAmount !== undefined && input.roundingAmount !== 0)
+      body['rounding_amount'] = input.roundingAmount.toFixed(2);
 
     const response = await this.sendRequest('POST', `${this.baseUrl}/compliance/transactions`, body);
     // 201 = created, 200 = idempotent replay of an already-recorded invoice.
@@ -1086,6 +1130,7 @@ export class EReportingEndpoint {
 
     let invoiceLines: ComplianceInvoiceLineInput[];
     let discounts: ComplianceInvoiceDiscountInput[] | undefined;
+    let roundingAmount: number | undefined;
     let subtotal = input.subtotal;
     let taxAmount = input.taxAmount;
     let total = input.total;
@@ -1115,6 +1160,8 @@ export class EReportingEndpoint {
       total = Number(original.total);
       // The invoice discounts belong to these amounts: the full credit carries them over.
       if (original.discounts.length > 0) discounts = original.discounts.map((d) => this.storedInvoiceDiscount(d));
+      // So does the rounding amount: the total includes it.
+      if (original.roundingAmount !== null) roundingAmount = Number(original.roundingAmount);
     }
 
     // Buyer data as it was on the corrected invoice; empty values are left out.
@@ -1154,6 +1201,7 @@ export class EReportingEndpoint {
       ...(input.invoicePdf !== undefined ? { invoicePdf: input.invoicePdf } : {}),
       ...(input.invoicePdfFilename !== undefined ? { invoicePdfFilename: input.invoicePdfFilename } : {}),
       ...(discounts !== undefined ? { discounts } : {}),
+      ...(roundingAmount !== undefined ? { roundingAmount } : {}),
     });
   }
 
@@ -1210,6 +1258,7 @@ export class EReportingEndpoint {
     if (input.invoiceNumber !== undefined) this.validateInvoiceNumber(input.invoiceNumber);
     if (input.invoiceLines !== undefined) this.validateInvoiceLines(input.invoiceLines);
     if (input.discounts !== undefined) this.validateDiscounts(input.discounts);
+    if (input.roundingAmount !== undefined) this.validateRoundingAmount(input.roundingAmount);
     this.validateOptionalCodes(input);
     this.validateBuyerFields(input);
     this.validateInternalReference(input.internalReference);
@@ -1225,6 +1274,8 @@ export class EReportingEndpoint {
     this.applyOptionalTransactionFields(body, input);
     // An empty list is sent on purpose: it removes the invoice discounts.
     if (input.discounts !== undefined) body['discounts'] = this.buildDiscounts(input.discounts);
+    // 0 is sent on purpose: it removes the rounding amount.
+    if (input.roundingAmount !== undefined) body['rounding_amount'] = input.roundingAmount.toFixed(2);
 
     const response = await this.sendRequest('PUT', `${this.baseUrl}/compliance/transactions/${id}`, body);
     const data = await this.parseJsonResponse(response);
@@ -1975,6 +2026,19 @@ export class EReportingEndpoint {
     }
     if (discount.reason !== undefined && discount.reason.length > 255) {
       throw new TaxoraException(`${where}.reason must not exceed 255 characters.`);
+    }
+  }
+
+  /** Rounding amount (BT-114): at most ±0.99 with at most two decimals. */
+  private validateRoundingAmount(roundingAmount: number): void {
+    if (typeof roundingAmount !== 'number' || !Number.isFinite(roundingAmount)) {
+      throw new TaxoraException('roundingAmount must be a number.');
+    }
+    if (Math.abs(Math.round(roundingAmount * 100) - roundingAmount * 100) > 1e-6) {
+      throw new TaxoraException('roundingAmount takes at most two decimals.');
+    }
+    if (Math.abs(roundingAmount) > 0.99) {
+      throw new TaxoraException('roundingAmount must be between -0.99 and 0.99.');
     }
   }
 

@@ -41,6 +41,10 @@ export class ComplianceEnrollment {
     public readonly updatedAt: string | null,
     /** Booked service ("e_reporting" / "e_invoicing"); `unknown` when an older server omits it. */
     public readonly service: ComplianceService = ComplianceService.UNKNOWN,
+    /** E-invoicing: rounding amounts (BT-114) are enabled for your account. */
+    public readonly invoiceRounding: boolean = false,
+    /** With `invoiceRounding`: differences up to ±0.99 are balanced automatically (see updateEnrollmentSettings()). */
+    public readonly roundingAutoBalance: boolean | null = null,
   ) {}
 
   static fromArray(data: Record<string, unknown>): ComplianceEnrollment {
@@ -71,6 +75,8 @@ export class ComplianceEnrollment {
       asNullableString(data['created_at']),
       asNullableString(data['updated_at']),
       toComplianceService(data['service']),
+      data['invoice_rounding'] === true,
+      typeof data['rounding_auto_balance'] === 'boolean' ? data['rounding_auto_balance'] : null,
     );
   }
 }
