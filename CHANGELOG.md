@@ -4,7 +4,9 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
-Contact on your e-invoices (UBL cac:Contact, Norway; needs Taxora API 1.323.0 and the feature enabled for
+## [1.20.0] - 2026-12-27
+
+Contact on your e-invoices (UBL cac:Contact, Norway; needs Taxora API 1.324.0 and the feature enabled for
 the account). Nothing changes for existing calls.
 
 - `updateEnrollmentSettings(id, { invoiceContact: { email: 'post@acme.no', phone: '+47 22 12 34 56' } })`:
