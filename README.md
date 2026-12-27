@@ -1137,6 +1137,18 @@ a difference of up to ±0.99 between your total and lines + VAT is added as the 
 send none. `updateTransaction(id, { roundingAmount: 0 })` removes a rounding amount; a full credit note
 takes it over. `transaction.roundingAmount` / `roundingAmountSource` (`request` or `auto`) show what was used.
 
+### 📇 Contact on your invoices (Norway)
+
+The email, phone and contact person your buyers see on the e-invoice (UBL `cac:Contact`). Only the fields you
+give change; it applies to invoices sent from then on. `enrollment.invoiceContact` is `null` when you cannot
+change it for the enrollment (the API then answers 422).
+
+```ts
+await client.eReporting.updateEnrollmentSettings(enrollmentId, {
+  invoiceContact: { email: 'post@acme.no', phone: '+47 22 12 34 56', contactPerson: null }, // null removes it
+});
+```
+
 ### 💳 Payment method & already paid (all e-invoicing countries)
 
 `paymentMethod` says how the invoice is or was paid (`PaymentMeans.*`, type `ComplianceInvoicePaymentMeans`). It

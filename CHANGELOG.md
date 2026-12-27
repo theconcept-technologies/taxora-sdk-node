@@ -4,6 +4,15 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+Contact on your e-invoices (UBL cac:Contact, Norway; needs Taxora API 1.323.0 and the feature enabled for
+the account). Nothing changes for existing calls.
+
+- `updateEnrollmentSettings(id, { invoiceContact: { email: 'post@acme.no', phone: '+47 22 12 34 56' } })`:
+  changes the contact on invoices sent from then on. Only the fields you give change; `null` removes phone
+  or contact person.
+- `ComplianceEnrollment.invoiceContact` (`ComplianceInvoiceContact`) shows it; `null` when it cannot be changed.
+- `updateEnrollmentSettings()`: `roundingAutoBalance` is now optional, give at least one setting.
+
 ## [1.19.0] - 2026-12-15
 
 Rounding amount on e-invoices (EN 16931 BT-114, needs rounding enabled for the account; the field is

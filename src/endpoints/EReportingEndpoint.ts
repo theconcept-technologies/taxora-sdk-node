@@ -242,7 +242,19 @@ export interface UpdateComplianceEnrollmentSettingsInput {
    * When your total differs from lines + VAT by up to ±0.99 and you send no roundingAmount, Taxora adds the difference
    * as the rounding amount (BT-114) on the e-invoice; the VAT stays as it is.
    */
-  roundingAutoBalance: boolean;
+  roundingAutoBalance?: boolean;
+  /**
+   * The contact on your invoices (UBL cac:Contact), for enrollments that show `invoiceContact` (Norway). Only the
+   * fields you give change; `null` removes phone or contactPerson, the email can only be replaced. Applies to
+   * invoices sent from then on.
+   */
+  invoiceContact?: ComplianceInvoiceContactInput;
+}
+
+export interface ComplianceInvoiceContactInput {
+  email?: string;
+  phone?: string | null;
+  contactPerson?: string | null;
 }
 
 export interface UpdateComplianceNotificationSettingsInput {
@@ -909,21 +921,39 @@ export class EReportingEndpoint {
   }
 
   /**
-   * Change an e-invoicing enrollment's settings (automatic balancing of rounding differences, BT-114). Needs rounding
-   * enabled for your account (`enrollment.invoiceRounding`); otherwise the API answers 422.
+   * Change an e-invoicing enrollment's settings; at least one, settings left out stay as they are:
+   * automatic balancing of rounding differences (BT-114, needs `enrollment.invoiceRounding`) and the contact on your
+   * invoices (needs `enrollment.invoiceContact`). The API answers 422 when a setting is not available and 502 when
+   * the e-invoicing provider did not accept the contact (nothing was changed then).
    */
   async updateEnrollmentSettings(
     id: number,
     input: UpdateComplianceEnrollmentSettingsInput,
   ): Promise<ComplianceEnrollment> {
     this.validateId(id, 'id');
-    if (typeof input.roundingAutoBalance !== 'boolean') {
-      throw new TaxoraException('roundingAutoBalance must be a boolean.');
+    const body: Record<string, unknown> = {};
+    if (input.roundingAutoBalance !== undefined) {
+      if (typeof input.roundingAutoBalance !== 'boolean') {
+        throw new TaxoraException('roundingAutoBalance must be a boolean.');
+      }
+      body['rounding_auto_balance'] = input.roundingAutoBalance;
+    }
+    if (input.invoiceContact !== undefined) {
+      const { email, phone, contactPerson } = input.invoiceContact;
+      const contact: Record<string, string | null> = {};
+      if (email !== undefined) contact['email'] = email;
+      if (phone !== undefined) contact['phone'] = phone;
+      if (contactPerson !== undefined) contact['contact_person'] = contactPerson;
+      if (Object.keys(contact).length === 0) {
+        throw new TaxoraException('invoiceContact needs email, phone or contactPerson.');
+      }
+      body['invoice_contact'] = contact;
+    }
+    if (Object.keys(body).length === 0) {
+      throw new TaxoraException('Give at least one setting to change.');
     }
 
-    const response = await this.sendRequest('PATCH', `${this.baseUrl}/compliance/enrollments/${id}/settings`, {
-      rounding_auto_balance: input.roundingAutoBalance,
-    });
+    const response = await this.sendRequest('PATCH', `${this.baseUrl}/compliance/enrollments/${id}/settings`, body);
     const data = await this.parseJsonResponse(response);
     return ComplianceEnrollment.fromArray(data);
   }

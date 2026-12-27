@@ -64,6 +64,7 @@ export type {
   ComplianceNotificationSettings,
   UpdateComplianceNotificationSettingsInput,
   UpdateComplianceEnrollmentSettingsInput,
+  ComplianceInvoiceContactInput,
   ComplianceInvoicePdfInput,
   ComplianceInvoicePdfFields,
 } from './endpoints/EReportingEndpoint.js';
@@ -139,6 +140,7 @@ export type {
   RevenueCurrencyBreakdown,
 } from './dto/RevenueStatistics.js';
 export { ComplianceEnrollment } from './dto/ComplianceEnrollment.js';
+export type { ComplianceInvoiceContact } from './dto/ComplianceEnrollment.js';
 export { ComplianceEnrollmentPage } from './dto/ComplianceEnrollmentPage.js';
 export { ComplianceTransaction } from './dto/ComplianceTransaction.js';
 export type {

@@ -14,6 +14,26 @@ function asNumber(value: unknown): number {
 }
 
 /**
+ * Contact on your e-invoices (UBL cac:Contact). `email` is null when it was never set separately: the invoices then
+ * carry the email address the enrollment was set up with.
+ */
+export interface ComplianceInvoiceContact {
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly contactPerson: string | null;
+}
+
+function toInvoiceContact(value: unknown): ComplianceInvoiceContact | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+  return {
+    email: asNullableString(data['email']),
+    phone: asNullableString(data['phone']),
+    contactPerson: asNullableString(data['contact_person']),
+  };
+}
+
+/**
  * A compliance enrollment — the merchant's provisioned account for one country
  * and service (GET/POST /compliance/enrollments), e.g. France e-reporting
  * (regime "dgfip_flux10") or Norway e-invoicing (regime "peppol_bis3").
@@ -45,6 +65,8 @@ export class ComplianceEnrollment {
     public readonly invoiceRounding: boolean = false,
     /** With `invoiceRounding`: differences up to ±0.99 are balanced automatically (see updateEnrollmentSettings()). */
     public readonly roundingAutoBalance: boolean | null = null,
+    /** Contact on your invoices; null when you cannot change it for this enrollment (see updateEnrollmentSettings()). */
+    public readonly invoiceContact: ComplianceInvoiceContact | null = null,
   ) {}
 
   static fromArray(data: Record<string, unknown>): ComplianceEnrollment {
@@ -77,6 +99,7 @@ export class ComplianceEnrollment {
       toComplianceService(data['service']),
       data['invoice_rounding'] === true,
       typeof data['rounding_auto_balance'] === 'boolean' ? data['rounding_auto_balance'] : null,
+      toInvoiceContact(data['invoice_contact']),
     );
   }
 }
