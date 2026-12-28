@@ -112,6 +112,13 @@ export type ComplianceInvoicePaymentMeans =
   | 'cheque'
   | 'other';
 
+/**
+ * A payment service by name, as Stripe and Adyen spell it: `'klarna'`, `'paypal'`, `'vipps'`, `'apple_pay'`, `'ideal'`,
+ * `'card'` … The API knows the list, turns the name into `online_payment` with the service's name as text (so no
+ * `paymentMethodText` is needed) and answers an unknown name with a 422.
+ */
+export type CompliancePaymentServiceName = string & {};
+
 /** Named constants for {@link ComplianceInvoicePaymentMeans}, e.g. `PaymentMeans.ONLINE_PAYMENT`. */
 export const PaymentMeans = {
   /** Bank transfer in EUR to your IBAN ("Überweisung"). Germany: default when an IBAN is stored. Code 58. */
@@ -578,9 +585,10 @@ export interface CreateComplianceTransactionInput extends ComplianceTransactionB
   providerContactId?: string;
   /**
    * How the invoice is or was paid (see {@link PaymentMeans}); required for cross-border outbound (France). Germany:
-   * defaults to SEPA credit transfer to the IBAN stored on the enrollment. A raw provider id (number) still works.
+   * defaults to SEPA credit transfer to the IBAN stored on the enrollment. Payment services also work by name
+   * (`'klarna'`, `'paypal'`, see {@link CompliancePaymentServiceName}). A raw provider id (number) still works.
    */
-  paymentMethod?: ComplianceInvoicePaymentMeans | number;
+  paymentMethod?: ComplianceInvoicePaymentMeans | CompliancePaymentServiceName | number;
   remittanceInformation?: string;
   paymentMethodText?: string;
   paymentTerms?: string;
@@ -635,9 +643,10 @@ export interface UpdateComplianceTransactionInput extends ComplianceTransactionB
   invoiceLines?: ComplianceInvoiceLineInput[];
   /**
    * How the invoice is or was paid (see {@link PaymentMeans}); required for cross-border outbound (France). Germany:
-   * defaults to SEPA credit transfer to the IBAN stored on the enrollment. A raw provider id (number) still works.
+   * defaults to SEPA credit transfer to the IBAN stored on the enrollment. Payment services also work by name
+   * (`'klarna'`, `'paypal'`, see {@link CompliancePaymentServiceName}). A raw provider id (number) still works.
    */
-  paymentMethod?: ComplianceInvoicePaymentMeans | number;
+  paymentMethod?: ComplianceInvoicePaymentMeans | CompliancePaymentServiceName | number;
   remittanceInformation?: string;
   paymentMethodText?: string;
   paymentTerms?: string;
@@ -2281,15 +2290,13 @@ export class EReportingEndpoint {
     if (input.counterpartyVatNumber !== undefined) body['counterparty_vat_number'] = input.counterpartyVatNumber;
     if (input.providerContactId !== undefined) body['provider_contact_id'] = input.providerContactId;
     if (input.paymentMethod !== undefined) {
-      if (typeof input.paymentMethod === 'string' && !COMPLIANCE_PAYMENT_MEANS.includes(input.paymentMethod)) {
+      const method = String(input.paymentMethod).trim().toLowerCase();
+      if (method === '') {
         throw new TaxoraException(
-          `Invalid paymentMethod "${String(input.paymentMethod)}". Expected one of: ${COMPLIANCE_PAYMENT_MEANS.join(', ')}.`,
+          `Invalid paymentMethod "${String(input.paymentMethod)}". Expected one of: ${COMPLIANCE_PAYMENT_MEANS.join(', ')}, or the name of a payment service.`,
         );
       }
-      if (
-        (input.paymentMethod === 'online_payment' || input.paymentMethod === 'other') &&
-        (input.paymentMethodText ?? '').trim() === ''
-      ) {
+      if ((method === 'online_payment' || method === 'other') && (input.paymentMethodText ?? '').trim() === '') {
         throw new TaxoraException(
           `paymentMethod "${input.paymentMethod}" needs paymentMethodText, e.g. "PayPal" or "Klarna".`,
         );

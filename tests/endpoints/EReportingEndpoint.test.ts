@@ -658,6 +658,31 @@ describe('EReportingEndpoint.createTransaction', () => {
     expect(body.paid_amount).toBe(input.total);
   });
 
+  it('takes payment services by name without a text and leaves the other values as they were', async () => {
+    const { endpoint, client } = makeEndpoint(Array.from({ length: 6 }, () => envelope(TRANSACTION_PAYLOAD, 201)));
+    const input = validTransactionInput();
+
+    await endpoint.createTransaction({ ...input, paymentMethod: 'klarna' });
+    await endpoint.createTransaction({ ...input, paymentMethod: 'bankTransfer_IBAN' });
+    await endpoint.createTransaction({ ...input, paymentMethod: 'klarna', paymentMethodText: 'Klarna Rechnung' });
+    await endpoint.updateTransaction(5, { paymentMethod: 'paypal' });
+    await endpoint.createTransaction({ ...input, paymentMethod: PaymentMeans.CASH });
+    await endpoint.createTransaction({ ...input, paymentMethod: 58 });
+
+    const sent = client.requests.map((r) => {
+      const body = JSON.parse(r.options?.body as string);
+      return [body.payment_method, body.payment_method_text];
+    });
+    expect(sent).toEqual([
+      ['klarna', undefined],
+      ['bankTransfer_IBAN', undefined],
+      ['klarna', 'Klarna Rechnung'],
+      ['paypal', undefined],
+      ['cash', undefined],
+      [58, undefined],
+    ]);
+  });
+
   it('sends the own NOK VAT amount only when given and refuses a non-finite one', async () => {
     const { endpoint, client } = makeEndpoint([envelope(TRANSACTION_PAYLOAD, 201), envelope(TRANSACTION_PAYLOAD, 201)]);
     const input = validTransactionInput();
@@ -674,12 +699,13 @@ describe('EReportingEndpoint.createTransaction', () => {
     expect(client.requests).toHaveLength(2);
   });
 
-  it('refuses unknown payment means, a missing service name and overpayment before any request', async () => {
+  it('refuses blank payment means, a missing service name and overpayment before any request', async () => {
     const { endpoint, client } = makeEndpoint([]);
     const input = validTransactionInput();
 
-    await expect(endpoint.createTransaction({ ...input, paymentMethod: 'paypal' as never })).rejects.toThrow(
-      /paymentMethod/,
+    await expect(endpoint.createTransaction({ ...input, paymentMethod: ' ' })).rejects.toThrow(/Invalid paymentMethod/);
+    await expect(endpoint.createTransaction({ ...input, paymentMethod: 'Online_Payment' })).rejects.toThrow(
+      /paymentMethodText/,
     );
     await expect(endpoint.createTransaction({ ...input, paymentMethod: PaymentMeans.OTHER })).rejects.toThrow(
       /paymentMethodText/,

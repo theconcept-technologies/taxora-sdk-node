@@ -31,6 +31,7 @@ export type {
   ComplianceTypeOperation,
   ComplianceVatRegime,
   ComplianceInvoicePaymentMeans,
+  CompliancePaymentServiceName,
   ComplianceTransactionRequestType,
   ComplianceTransactionRequestState,
   ComplianceTaxReportRequestState,

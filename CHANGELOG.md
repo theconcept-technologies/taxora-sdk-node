@@ -4,6 +4,16 @@ All notable changes to `@taxora/sdk` are documented here. Versions follow [SemVe
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-28
+
+Payment services by name (needs Taxora API 1.326.0). Existing calls work as before.
+
+- `createTransaction()` / `updateTransaction()`: `paymentMethod` also takes the name of a payment service as Stripe
+  and Adyen spell it (`klarna`, `paypal`, `vipps`, `apple_pay`, `ideal`, `card` …), without `paymentMethodText`. The
+  invoice gets `online_payment` with the service's name; a text you send wins.
+- An unknown `paymentMethod` string is no longer refused in the SDK but by the API (422, `ValidationException`),
+  because the API knows the list of names.
+
 ## [1.20.0] - 2026-12-27
 
 Contact on your e-invoices (UBL cac:Contact, Norway; needs Taxora API 1.324.0 and the feature enabled for
